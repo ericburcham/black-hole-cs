@@ -89,11 +89,42 @@ public class RenderEngine : IDisposable
         _tonemappingCache = new UniformCache(_tonemappingShader);
         _passthroughCache = new UniformCache(_passthroughShader);
         
+        // Set texture uniform locations once during initialization
+        InitializeTextureUniforms();
+        
         // Load textures
         _galaxyTexture = new Cubemap("assets/skybox_nebula_dark");
         _colorMapTexture = Texture.LoadFromFile("assets/color_map.png");
         
         Console.WriteLine("RenderEngine initialized successfully");
+    }
+
+    private void InitializeTextureUniforms()
+    {
+        // Set texture binding locations once - these never change
+        _blackholeShader.Use();
+        _blackholeShader.SetInt("galaxy", 0);
+        _blackholeShader.SetInt("colorMap", 1);
+        
+        _brightnessShader.Use();
+        _brightnessShader.SetInt("texture0", 0);
+        
+        _downsampleShader.Use();
+        _downsampleShader.SetInt("texture0", 0);
+        
+        _upsampleShader.Use();
+        _upsampleShader.SetInt("texture0", 0);
+        _upsampleShader.SetInt("texture1", 1);
+        
+        _compositeShader.Use();
+        _compositeShader.SetInt("texture0", 0);
+        _compositeShader.SetInt("texture1", 1);
+        
+        _tonemappingShader.Use();
+        _tonemappingShader.SetInt("texture0", 0);
+        
+        _passthroughShader.Use();
+        _passthroughShader.SetInt("texture0", 0);
     }
 
     public void Render(BlackHoleParameters parameters)
@@ -120,7 +151,7 @@ public class RenderEngine : IDisposable
     private void RenderBlackhole(BlackHoleParameters parameters)
     {
         _blackholeFramebuffer.Bind();
-        GL.Clear(ClearBufferMask.ColorBufferBit);
+        // Skip clear - fullscreen quad overwrites entire buffer
         GL.Disable(EnableCap.DepthTest);
         
         _blackholeShader.Use();
@@ -148,12 +179,9 @@ public class RenderEngine : IDisposable
         _blackholeCache.SetFloat("adiskNoiseScale", parameters.AdiskNoiseScale);
         _blackholeCache.SetFloat("adiskSpeed", parameters.AdiskSpeed);
         
-        // Bind textures (these are set once during initialization)
+        // Bind textures (uniform locations set once during initialization)
         _galaxyTexture.Bind(TextureUnit.Texture0);
-        _blackholeCache.SetInt("galaxy", 0);
-        
         _colorMapTexture.Bind(TextureUnit.Texture1);
-        _blackholeCache.SetInt("colorMap", 1);
         
         _quadRenderer.Render();
         _blackholeFramebuffer.Unbind();
@@ -162,13 +190,12 @@ public class RenderEngine : IDisposable
     private void RenderBrightnessPass()
     {
         _brightnessFramebuffer.Bind();
-        GL.Clear(ClearBufferMask.ColorBufferBit);
+        // Skip clear - fullscreen quad overwrites entire buffer
         
         _brightnessShader.Use();
         _brightnessCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
         
         _blackholeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _brightnessCache.SetInt("texture0", 0);
         
         _quadRenderer.Render();
         _brightnessFramebuffer.Unbind();
@@ -181,7 +208,7 @@ public class RenderEngine : IDisposable
         {
             var framebuffer = _downsampledFramebuffers[i];
             framebuffer.Bind();
-            GL.Clear(ClearBufferMask.ColorBufferBit);
+            // Skip clear - fullscreen quad overwrites entire buffer
             
             _downsampleShader.Use();
             _downsampleCache.SetVector2("resolution", new Vector2(framebuffer.Width, framebuffer.Height));
@@ -194,7 +221,6 @@ public class RenderEngine : IDisposable
             {
                 _downsampledFramebuffers[i - 1].ColorTexture.Bind(TextureUnit.Texture0);
             }
-            _downsampleCache.SetInt("texture0", 0);
             
             _quadRenderer.Render();
             framebuffer.Unbind();
@@ -205,7 +231,7 @@ public class RenderEngine : IDisposable
         {
             var framebuffer = _upsampledFramebuffers[i];
             framebuffer.Bind();
-            GL.Clear(ClearBufferMask.ColorBufferBit);
+            // Skip clear - fullscreen quad overwrites entire buffer
             
             _upsampleShader.Use();
             _upsampleCache.SetVector2("resolution", new Vector2(framebuffer.Width, framebuffer.Height));
@@ -218,7 +244,6 @@ public class RenderEngine : IDisposable
             {
                 _upsampledFramebuffers[i + 1].ColorTexture.Bind(TextureUnit.Texture0);
             }
-            _upsampleCache.SetInt("texture0", 0);
             
             if (i == 0)
             {
@@ -228,7 +253,6 @@ public class RenderEngine : IDisposable
             {
                 _downsampledFramebuffers[i - 1].ColorTexture.Bind(TextureUnit.Texture1);
             }
-            _upsampleCache.SetInt("texture1", 1);
             
             _quadRenderer.Render();
             framebuffer.Unbind();
@@ -238,17 +262,14 @@ public class RenderEngine : IDisposable
     private void RenderBloomComposite(BlackHoleParameters parameters)
     {
         _bloomCompositeFramebuffer.Bind();
-        GL.Clear(ClearBufferMask.ColorBufferBit);
+        // Skip clear - fullscreen quad overwrites entire buffer
         
         _compositeShader.Use();
         _compositeCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
         _compositeCache.SetFloat("bloomStrength", parameters.BloomStrength);
         
         _blackholeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _compositeCache.SetInt("texture0", 0);
-        
         _upsampledFramebuffers[0].ColorTexture.Bind(TextureUnit.Texture1);
-        _compositeCache.SetInt("texture1", 1);
         
         _quadRenderer.Render();
         _bloomCompositeFramebuffer.Unbind();
@@ -257,7 +278,7 @@ public class RenderEngine : IDisposable
     private void RenderTonemap(BlackHoleParameters parameters)
     {
         _tonemappedFramebuffer.Bind();
-        GL.Clear(ClearBufferMask.ColorBufferBit);
+        // Skip clear - fullscreen quad overwrites entire buffer
         
         _tonemappingShader.Use();
         _tonemappingCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
@@ -265,7 +286,6 @@ public class RenderEngine : IDisposable
         _tonemappingCache.SetFloat("gamma", parameters.Gamma);
         
         _bloomCompositeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _tonemappingCache.SetInt("texture0", 0);
         
         _quadRenderer.Render();
         _tonemappedFramebuffer.Unbind();
@@ -280,7 +300,6 @@ public class RenderEngine : IDisposable
         _passthroughShader.Use();
         
         _tonemappedFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _passthroughCache.SetInt("texture0", 0);
         
         _quadRenderer.Render();
     }

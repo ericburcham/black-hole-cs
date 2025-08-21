@@ -8,6 +8,7 @@ public class Shader : IDisposable
     public int Handle { get; private set; }
     
     private bool _disposed = false;
+    private readonly Dictionary<string, int> _uniformLocations = new();
 
     public Shader(string vertexPath, string fragmentPath)
     {
@@ -68,7 +69,16 @@ public class Shader : IDisposable
 
     public int GetUniformLocation(string name)
     {
-        return GL.GetUniformLocation(Handle, name);
+        if (!_uniformLocations.TryGetValue(name, out int location))
+        {
+            location = GL.GetUniformLocation(Handle, name);
+            _uniformLocations[name] = location;
+            if (location == -1)
+            {
+                Console.WriteLine($"Warning: Uniform '{name}' not found in shader");
+            }
+        }
+        return location;
     }
 
     public void SetFloat(string name, float value)
