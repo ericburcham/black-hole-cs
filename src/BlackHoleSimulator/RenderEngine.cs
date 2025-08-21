@@ -5,8 +5,8 @@ namespace BlackHoleSimulator;
 
 public class RenderEngine : IDisposable
 {
-    private readonly int _renderWidth;   // Internal render resolution
-    private readonly int _renderHeight;
+    private int _renderWidth;   // Internal render resolution (dynamic)
+    private int _renderHeight;
     private int _displayWidth;          // Display resolution (dynamic)
     private int _displayHeight;
     
@@ -107,6 +107,51 @@ public class RenderEngine : IDisposable
     {
         _displayWidth = displayWidth;
         _displayHeight = displayHeight;
+    }
+
+    public void UpdateRenderResolution(int newRenderWidth, int newRenderHeight)
+    {
+        // Dispose old framebuffers
+        DisposeFramebuffers();
+
+        // Update render resolution
+        _renderWidth = newRenderWidth;
+        _renderHeight = newRenderHeight;
+
+        // Recreate framebuffers with new resolution
+        RecreateFramebuffers();
+    }
+
+    private void DisposeFramebuffers()
+    {
+        _blackholeFramebuffer?.Dispose();
+        _brightnessFramebuffer?.Dispose();
+        _bloomCompositeFramebuffer?.Dispose();
+        _tonemappedFramebuffer?.Dispose();
+
+        for (int i = 0; i < 8; i++)
+        {
+            _downsampledFramebuffers[i]?.Dispose();
+            _upsampledFramebuffers[i]?.Dispose();
+        }
+    }
+
+    private void RecreateFramebuffers()
+    {
+        // Create framebuffers using new render resolution
+        _blackholeFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
+        _brightnessFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
+        _bloomCompositeFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
+        _tonemappedFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
+
+        // Create bloom pyramid using new render resolution
+        for (int i = 0; i < 8; i++)
+        {
+            int width = _renderWidth >> (i + 1);
+            int height = _renderHeight >> (i + 1);
+            _downsampledFramebuffers[i] = new Framebuffer(width, height, hdr: true);
+            _upsampledFramebuffers[i] = new Framebuffer(_renderWidth >> i, _renderHeight >> i, hdr: true);
+        }
     }
 
     private void InitializeTextureUniforms()

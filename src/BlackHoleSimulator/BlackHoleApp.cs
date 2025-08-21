@@ -9,9 +9,6 @@ namespace BlackHoleSimulator;
 
 public class BlackHoleApp : GameWindow
 {
-    private const int RenderWidth = 960;   // Internal render resolution
-    private const int RenderHeight = 540;
-    
     private int _displayWidth;  // Actual display resolution
     private int _displayHeight;
 
@@ -19,6 +16,7 @@ public class BlackHoleApp : GameWindow
     private RenderEngine _renderEngine;
     private BlackHoleParameters _parameters;
     private Vector2 _mousePosition;
+    private ResolutionManager _resolutionManager;
 
     public BlackHoleApp() : base(GameWindowSettings.Default, 
         new NativeWindowSettings()
@@ -45,11 +43,14 @@ public class BlackHoleApp : GameWindow
         _displayWidth = ClientSize.X;
         _displayHeight = ClientSize.Y;
 
+        // Initialize resolution manager
+        _resolutionManager = new ResolutionManager(_displayWidth, _displayHeight);
+
         GL.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         GL.Enable(EnableCap.DepthTest);
 
         _imGuiController = new ImGuiController(_displayWidth, _displayHeight);
-        _renderEngine = new RenderEngine(RenderWidth, RenderHeight, _displayWidth, _displayHeight);
+        _renderEngine = new RenderEngine(_resolutionManager.CurrentWidth, _resolutionManager.CurrentHeight, _displayWidth, _displayHeight);
 
         VSync = VSyncMode.On;
     }
@@ -61,8 +62,8 @@ public class BlackHoleApp : GameWindow
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
         // Update parameters with mouse position (scale from display to render resolution)
-        _parameters.MouseX = _mousePosition.X * RenderWidth / _displayWidth;
-        _parameters.MouseY = _mousePosition.Y * RenderHeight / _displayHeight;
+        _parameters.MouseX = _mousePosition.X * _resolutionManager.CurrentWidth / _displayWidth;
+        _parameters.MouseY = _mousePosition.Y * _resolutionManager.CurrentHeight / _displayHeight;
         _parameters.Time = (float)GLFW.GetTime();
 
         // Render black hole
@@ -160,6 +161,11 @@ public class BlackHoleApp : GameWindow
             float gamma = _parameters.Gamma;
             if (ImGui.SliderFloat("Gamma", ref gamma, 1.0f, 4.0f))
                 _parameters.Gamma = gamma;
+
+            ImGui.Separator();
+            ImGui.Text($"Render Resolution: {_resolutionManager.GetCurrentResolutionString()}");
+            ImGui.Text("Use mouse wheel to scale quality up/down");
+            ImGui.ProgressBar(_resolutionManager.GetRelativeQuality(), new System.Numerics.Vector2(200, 0), $"Quality: {(_resolutionManager.GetRelativeQuality() * 100):F0}%");
         }
         ImGui.End();
     }
@@ -203,6 +209,24 @@ public class BlackHoleApp : GameWindow
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
+        
+        // Handle resolution scaling (scroll up = higher quality, down = lower quality)
+        bool resolutionChanged = false;
+        if (e.Offset.Y > 0)
+        {
+            resolutionChanged = _resolutionManager.ScrollUp();
+        }
+        else if (e.Offset.Y < 0)
+        {
+            resolutionChanged = _resolutionManager.ScrollDown();
+        }
+        
+        if (resolutionChanged)
+        {
+            _renderEngine.UpdateRenderResolution(_resolutionManager.CurrentWidth, _resolutionManager.CurrentHeight);
+            Console.WriteLine($"Resolution changed to: {_resolutionManager.GetCurrentResolutionString()}");
+        }
+        
         _imGuiController.MouseScroll(new Vector2(e.Offset.X, e.Offset.Y));
     }
 
