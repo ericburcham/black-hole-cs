@@ -29,6 +29,15 @@ public class RenderEngine : IDisposable
     private Shader _tonemappingShader;
     private Shader _passthroughShader;
     
+    // Uniform caches
+    private UniformCache _blackholeCache;
+    private UniformCache _brightnessCache;
+    private UniformCache _downsampleCache;
+    private UniformCache _upsampleCache;
+    private UniformCache _compositeCache;
+    private UniformCache _tonemappingCache;
+    private UniformCache _passthroughCache;
+    
     // Textures
     private Cubemap _galaxyTexture;
     private Texture _colorMapTexture;
@@ -71,6 +80,15 @@ public class RenderEngine : IDisposable
         _tonemappingShader = new Shader("shaders/simple.vert", "shaders/tonemapping.frag");
         _passthroughShader = new Shader("shaders/simple.vert", "shaders/passthrough.frag");
         
+        // Initialize uniform caches
+        _blackholeCache = new UniformCache(_blackholeShader);
+        _brightnessCache = new UniformCache(_brightnessShader);
+        _downsampleCache = new UniformCache(_downsampleShader);
+        _upsampleCache = new UniformCache(_upsampleShader);
+        _compositeCache = new UniformCache(_compositeShader);
+        _tonemappingCache = new UniformCache(_tonemappingShader);
+        _passthroughCache = new UniformCache(_passthroughShader);
+        
         // Load textures
         _galaxyTexture = new Cubemap("assets/skybox_nebula_dark");
         _colorMapTexture = Texture.LoadFromFile("assets/color_map.png");
@@ -107,35 +125,35 @@ public class RenderEngine : IDisposable
         
         _blackholeShader.Use();
         
-        // Set uniforms
-        _blackholeShader.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
-        _blackholeShader.SetFloat("mouseX", parameters.MouseX);
-        _blackholeShader.SetFloat("mouseY", parameters.MouseY);
-        _blackholeShader.SetFloat("time", parameters.Time);
+        // Set uniforms using cache (only updates changed values)
+        _blackholeCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _blackholeCache.SetFloat("mouseX", parameters.MouseX);
+        _blackholeCache.SetFloat("mouseY", parameters.MouseY);
+        _blackholeCache.SetFloat("time", parameters.Time);
         
-        _blackholeShader.SetBool("gravatationalLensing", parameters.GravitationalLensing);
-        _blackholeShader.SetBool("renderBlackHole", parameters.RenderBlackHole);
-        _blackholeShader.SetBool("mouseControl", parameters.MouseControl);
-        _blackholeShader.SetFloat("cameraRoll", parameters.CameraRoll);
-        _blackholeShader.SetBool("frontView", parameters.FrontView);
-        _blackholeShader.SetBool("topView", parameters.TopView);
+        _blackholeCache.SetBool("gravatationalLensing", parameters.GravitationalLensing);
+        _blackholeCache.SetBool("renderBlackHole", parameters.RenderBlackHole);
+        _blackholeCache.SetBool("mouseControl", parameters.MouseControl);
+        _blackholeCache.SetFloat("cameraRoll", parameters.CameraRoll);
+        _blackholeCache.SetBool("frontView", parameters.FrontView);
+        _blackholeCache.SetBool("topView", parameters.TopView);
         
-        _blackholeShader.SetBool("adiskEnabled", parameters.AdiskEnabled);
-        _blackholeShader.SetBool("adiskParticle", parameters.AdiskParticle);
-        _blackholeShader.SetFloat("adiskDensityV", parameters.AdiskDensityV);
-        _blackholeShader.SetFloat("adiskDensityH", parameters.AdiskDensityH);
-        _blackholeShader.SetFloat("adiskHeight", parameters.AdiskHeight);
-        _blackholeShader.SetFloat("adiskLit", parameters.AdiskLit);
-        _blackholeShader.SetFloat("adiskNoiseLOD", parameters.AdiskNoiseLOD);
-        _blackholeShader.SetFloat("adiskNoiseScale", parameters.AdiskNoiseScale);
-        _blackholeShader.SetFloat("adiskSpeed", parameters.AdiskSpeed);
+        _blackholeCache.SetBool("adiskEnabled", parameters.AdiskEnabled);
+        _blackholeCache.SetBool("adiskParticle", parameters.AdiskParticle);
+        _blackholeCache.SetFloat("adiskDensityV", parameters.AdiskDensityV);
+        _blackholeCache.SetFloat("adiskDensityH", parameters.AdiskDensityH);
+        _blackholeCache.SetFloat("adiskHeight", parameters.AdiskHeight);
+        _blackholeCache.SetFloat("adiskLit", parameters.AdiskLit);
+        _blackholeCache.SetFloat("adiskNoiseLOD", parameters.AdiskNoiseLOD);
+        _blackholeCache.SetFloat("adiskNoiseScale", parameters.AdiskNoiseScale);
+        _blackholeCache.SetFloat("adiskSpeed", parameters.AdiskSpeed);
         
-        // Bind textures
+        // Bind textures (these are set once during initialization)
         _galaxyTexture.Bind(TextureUnit.Texture0);
-        _blackholeShader.SetInt("galaxy", 0);
+        _blackholeCache.SetInt("galaxy", 0);
         
         _colorMapTexture.Bind(TextureUnit.Texture1);
-        _blackholeShader.SetInt("colorMap", 1);
+        _blackholeCache.SetInt("colorMap", 1);
         
         _quadRenderer.Render();
         _blackholeFramebuffer.Unbind();
@@ -147,10 +165,10 @@ public class RenderEngine : IDisposable
         GL.Clear(ClearBufferMask.ColorBufferBit);
         
         _brightnessShader.Use();
-        _brightnessShader.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _brightnessCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
         
         _blackholeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _brightnessShader.SetInt("texture0", 0);
+        _brightnessCache.SetInt("texture0", 0);
         
         _quadRenderer.Render();
         _brightnessFramebuffer.Unbind();
@@ -166,7 +184,7 @@ public class RenderEngine : IDisposable
             GL.Clear(ClearBufferMask.ColorBufferBit);
             
             _downsampleShader.Use();
-            _downsampleShader.SetVector2("resolution", new Vector2(framebuffer.Width, framebuffer.Height));
+            _downsampleCache.SetVector2("resolution", new Vector2(framebuffer.Width, framebuffer.Height));
             
             if (i == 0)
             {
@@ -176,7 +194,7 @@ public class RenderEngine : IDisposable
             {
                 _downsampledFramebuffers[i - 1].ColorTexture.Bind(TextureUnit.Texture0);
             }
-            _downsampleShader.SetInt("texture0", 0);
+            _downsampleCache.SetInt("texture0", 0);
             
             _quadRenderer.Render();
             framebuffer.Unbind();
@@ -190,7 +208,7 @@ public class RenderEngine : IDisposable
             GL.Clear(ClearBufferMask.ColorBufferBit);
             
             _upsampleShader.Use();
-            _upsampleShader.SetVector2("resolution", new Vector2(framebuffer.Width, framebuffer.Height));
+            _upsampleCache.SetVector2("resolution", new Vector2(framebuffer.Width, framebuffer.Height));
             
             if (i == iterations - 1)
             {
@@ -200,7 +218,7 @@ public class RenderEngine : IDisposable
             {
                 _upsampledFramebuffers[i + 1].ColorTexture.Bind(TextureUnit.Texture0);
             }
-            _upsampleShader.SetInt("texture0", 0);
+            _upsampleCache.SetInt("texture0", 0);
             
             if (i == 0)
             {
@@ -210,7 +228,7 @@ public class RenderEngine : IDisposable
             {
                 _downsampledFramebuffers[i - 1].ColorTexture.Bind(TextureUnit.Texture1);
             }
-            _upsampleShader.SetInt("texture1", 1);
+            _upsampleCache.SetInt("texture1", 1);
             
             _quadRenderer.Render();
             framebuffer.Unbind();
@@ -223,14 +241,14 @@ public class RenderEngine : IDisposable
         GL.Clear(ClearBufferMask.ColorBufferBit);
         
         _compositeShader.Use();
-        _compositeShader.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
-        _compositeShader.SetFloat("bloomStrength", parameters.BloomStrength);
+        _compositeCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _compositeCache.SetFloat("bloomStrength", parameters.BloomStrength);
         
         _blackholeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _compositeShader.SetInt("texture0", 0);
+        _compositeCache.SetInt("texture0", 0);
         
         _upsampledFramebuffers[0].ColorTexture.Bind(TextureUnit.Texture1);
-        _compositeShader.SetInt("texture1", 1);
+        _compositeCache.SetInt("texture1", 1);
         
         _quadRenderer.Render();
         _bloomCompositeFramebuffer.Unbind();
@@ -242,12 +260,12 @@ public class RenderEngine : IDisposable
         GL.Clear(ClearBufferMask.ColorBufferBit);
         
         _tonemappingShader.Use();
-        _tonemappingShader.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
-        _tonemappingShader.SetBool("tonemappingEnabled", parameters.TonemappingEnabled);
-        _tonemappingShader.SetFloat("gamma", parameters.Gamma);
+        _tonemappingCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _tonemappingCache.SetBool("tonemappingEnabled", parameters.TonemappingEnabled);
+        _tonemappingCache.SetFloat("gamma", parameters.Gamma);
         
         _bloomCompositeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _tonemappingShader.SetInt("texture0", 0);
+        _tonemappingCache.SetInt("texture0", 0);
         
         _quadRenderer.Render();
         _tonemappedFramebuffer.Unbind();
@@ -262,7 +280,7 @@ public class RenderEngine : IDisposable
         _passthroughShader.Use();
         
         _tonemappedFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
-        _passthroughShader.SetInt("texture0", 0);
+        _passthroughCache.SetInt("texture0", 0);
         
         _quadRenderer.Render();
     }
