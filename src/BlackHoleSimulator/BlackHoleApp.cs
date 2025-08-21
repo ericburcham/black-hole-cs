@@ -9,8 +9,8 @@ namespace BlackHoleSimulator;
 
 public class BlackHoleApp : GameWindow
 {
-    private const int ScreenWidth = 1920;
-    private const int ScreenHeight = 1080;
+    private const int ScreenWidth = 960;
+    private const int ScreenHeight = 540;
 
     private ImGuiController _imGuiController;
     private RenderEngine _renderEngine;

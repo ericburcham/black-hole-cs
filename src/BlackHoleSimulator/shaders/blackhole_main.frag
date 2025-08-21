@@ -236,7 +236,7 @@ vec3 traceColor(vec3 pos, vec3 dir) {
     vec3 h = cross(pos, dir);
     float h2 = dot(h, h);
 
-    for (int i = 0; i < 300; i++) {
+    for (int i = 0; i < 360; i++) {
         if (renderBlackHole > 0.5) {
             if (gravatationalLensing > 0.5) {
                 vec3 acc = accel(h2, pos);
