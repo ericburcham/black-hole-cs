@@ -9,8 +9,11 @@ namespace BlackHoleSimulator;
 
 public class BlackHoleApp : GameWindow
 {
-    private const int ScreenWidth = 960;
-    private const int ScreenHeight = 540;
+    private const int RenderWidth = 960;   // Internal render resolution
+    private const int RenderHeight = 540;
+    
+    private int _displayWidth;  // Actual display resolution
+    private int _displayHeight;
 
     private ImGuiController _imGuiController;
     private RenderEngine _renderEngine;
@@ -20,14 +23,14 @@ public class BlackHoleApp : GameWindow
     public BlackHoleApp() : base(GameWindowSettings.Default, 
         new NativeWindowSettings()
         {
-            ClientSize = new OpenTK.Mathematics.Vector2i(ScreenWidth, ScreenHeight),
             Title = "Black Hole Simulator",
             WindowBorder = WindowBorder.Hidden,
             StartVisible = true,
             StartFocused = true,
             API = ContextAPI.OpenGL,
             Profile = ContextProfile.Core,
-            APIVersion = new Version(3, 3)
+            APIVersion = new Version(3, 3),
+            WindowState = WindowState.Fullscreen
         })
     {
         _parameters = new BlackHoleParameters();
@@ -38,11 +41,15 @@ public class BlackHoleApp : GameWindow
     {
         base.OnLoad();
 
+        // Get actual display resolution
+        _displayWidth = ClientSize.X;
+        _displayHeight = ClientSize.Y;
+
         GL.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         GL.Enable(EnableCap.DepthTest);
 
-        _imGuiController = new ImGuiController(ClientSize.X, ClientSize.Y);
-        _renderEngine = new RenderEngine(ScreenWidth, ScreenHeight);
+        _imGuiController = new ImGuiController(_displayWidth, _displayHeight);
+        _renderEngine = new RenderEngine(RenderWidth, RenderHeight, _displayWidth, _displayHeight);
 
         VSync = VSyncMode.On;
     }
@@ -53,9 +60,9 @@ public class BlackHoleApp : GameWindow
 
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-        // Update parameters with mouse position
-        _parameters.MouseX = _mousePosition.X;
-        _parameters.MouseY = _mousePosition.Y;
+        // Update parameters with mouse position (scale from display to render resolution)
+        _parameters.MouseX = _mousePosition.X * RenderWidth / _displayWidth;
+        _parameters.MouseY = _mousePosition.Y * RenderHeight / _displayHeight;
         _parameters.Time = (float)GLFW.GetTime();
 
         // Render black hole
@@ -176,8 +183,15 @@ public class BlackHoleApp : GameWindow
     protected override void OnResize(ResizeEventArgs e)
     {
         base.OnResize(e);
-        GL.Viewport(0, 0, ClientSize.X, ClientSize.Y);
-        _imGuiController?.WindowResized(ClientSize.X, ClientSize.Y);
+        
+        // Update display resolution
+        _displayWidth = ClientSize.X;
+        _displayHeight = ClientSize.Y;
+        
+        // Update render engine with new display size
+        _renderEngine?.UpdateDisplaySize(_displayWidth, _displayHeight);
+        
+        _imGuiController?.WindowResized(_displayWidth, _displayHeight);
     }
 
     protected override void OnTextInput(TextInputEventArgs e)

@@ -5,8 +5,10 @@ namespace BlackHoleSimulator;
 
 public class RenderEngine : IDisposable
 {
-    private readonly int _screenWidth;
-    private readonly int _screenHeight;
+    private readonly int _renderWidth;   // Internal render resolution
+    private readonly int _renderHeight;
+    private int _displayWidth;          // Display resolution (dynamic)
+    private int _displayHeight;
     
     private QuadRenderer _quadRenderer;
     
@@ -44,10 +46,12 @@ public class RenderEngine : IDisposable
     
     private bool _disposed = false;
 
-    public RenderEngine(int screenWidth, int screenHeight)
+    public RenderEngine(int renderWidth, int renderHeight, int displayWidth, int displayHeight)
     {
-        _screenWidth = screenWidth;
-        _screenHeight = screenHeight;
+        _renderWidth = renderWidth;
+        _renderHeight = renderHeight;
+        _displayWidth = displayWidth;
+        _displayHeight = displayHeight;
         
         Initialize();
     }
@@ -56,19 +60,19 @@ public class RenderEngine : IDisposable
     {
         _quadRenderer = new QuadRenderer();
         
-        // Create framebuffers
-        _blackholeFramebuffer = new Framebuffer(_screenWidth, _screenHeight, hdr: true);
-        _brightnessFramebuffer = new Framebuffer(_screenWidth, _screenHeight, hdr: true);
-        _bloomCompositeFramebuffer = new Framebuffer(_screenWidth, _screenHeight, hdr: true);
-        _tonemappedFramebuffer = new Framebuffer(_screenWidth, _screenHeight, hdr: true);
+        // Create framebuffers using render resolution
+        _blackholeFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
+        _brightnessFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
+        _bloomCompositeFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
+        _tonemappedFramebuffer = new Framebuffer(_renderWidth, _renderHeight, hdr: true);
         
-        // Create bloom pyramid
+        // Create bloom pyramid using render resolution
         for (int i = 0; i < 8; i++)
         {
-            int width = _screenWidth >> (i + 1);
-            int height = _screenHeight >> (i + 1);
+            int width = _renderWidth >> (i + 1);
+            int height = _renderHeight >> (i + 1);
             _downsampledFramebuffers[i] = new Framebuffer(width, height, hdr: true);
-            _upsampledFramebuffers[i] = new Framebuffer(_screenWidth >> i, _screenHeight >> i, hdr: true);
+            _upsampledFramebuffers[i] = new Framebuffer(_renderWidth >> i, _renderHeight >> i, hdr: true);
         }
         
         // Load shaders
@@ -97,6 +101,12 @@ public class RenderEngine : IDisposable
         _colorMapTexture = Texture.LoadFromFile("assets/color_map.png");
         
         Console.WriteLine("RenderEngine initialized successfully");
+    }
+
+    public void UpdateDisplaySize(int displayWidth, int displayHeight)
+    {
+        _displayWidth = displayWidth;
+        _displayHeight = displayHeight;
     }
 
     private void InitializeTextureUniforms()
@@ -157,7 +167,7 @@ public class RenderEngine : IDisposable
         _blackholeShader.Use();
         
         // Set uniforms using cache (only updates changed values)
-        _blackholeCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _blackholeCache.SetVector2("resolution", new Vector2(_renderWidth, _renderHeight));
         _blackholeCache.SetFloat("mouseX", parameters.MouseX);
         _blackholeCache.SetFloat("mouseY", parameters.MouseY);
         _blackholeCache.SetFloat("time", parameters.Time);
@@ -193,7 +203,7 @@ public class RenderEngine : IDisposable
         // Skip clear - fullscreen quad overwrites entire buffer
         
         _brightnessShader.Use();
-        _brightnessCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _brightnessCache.SetVector2("resolution", new Vector2(_renderWidth, _renderHeight));
         
         _blackholeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
         
@@ -265,7 +275,7 @@ public class RenderEngine : IDisposable
         // Skip clear - fullscreen quad overwrites entire buffer
         
         _compositeShader.Use();
-        _compositeCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _compositeCache.SetVector2("resolution", new Vector2(_renderWidth, _renderHeight));
         _compositeCache.SetFloat("bloomStrength", parameters.BloomStrength);
         
         _blackholeFramebuffer.ColorTexture.Bind(TextureUnit.Texture0);
@@ -281,7 +291,7 @@ public class RenderEngine : IDisposable
         // Skip clear - fullscreen quad overwrites entire buffer
         
         _tonemappingShader.Use();
-        _tonemappingCache.SetVector2("resolution", new Vector2(_screenWidth, _screenHeight));
+        _tonemappingCache.SetVector2("resolution", new Vector2(_renderWidth, _renderHeight));
         _tonemappingCache.SetBool("tonemappingEnabled", parameters.TonemappingEnabled);
         _tonemappingCache.SetFloat("gamma", parameters.Gamma);
         
@@ -294,7 +304,8 @@ public class RenderEngine : IDisposable
     private void RenderToScreen()
     {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
-        GL.Viewport(0, 0, _screenWidth, _screenHeight);
+        // Set viewport to display size (will upscale our render resolution)
+        GL.Viewport(0, 0, _displayWidth, _displayHeight);
         GL.Clear(ClearBufferMask.ColorBufferBit);
         
         _passthroughShader.Use();

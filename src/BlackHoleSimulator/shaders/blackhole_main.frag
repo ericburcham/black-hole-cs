@@ -243,6 +243,7 @@ vec3 traceColor(vec3 pos, vec3 dir) {
                 dir += acc;
             }
 
+            // Early exit: reached event horizon
             if (dot(pos, pos) < 1.0) {
                 return color;
             }
@@ -253,6 +254,24 @@ vec3 traceColor(vec3 pos, vec3 dir) {
         }
 
         pos += dir;
+        
+        // Early exit conditions for performance
+        float distance = length(pos);
+        
+        // Early exit: ray has traveled very far from black hole
+        if (distance > 50.0) {
+            break;
+        }
+        
+        // Early exit: ray direction is very small (stable orbit or minimal movement)
+        if (length(dir) < 0.001) {
+            break;
+        }
+        
+        // Early exit: ray is moving away from black hole at large distance
+        if (distance > 20.0 && dot(normalize(pos), normalize(dir)) > 0.8) {
+            break;
+        }
     }
 
     dir = rotateVector(dir, vec3(0.0, 1.0, 0.0), time);
